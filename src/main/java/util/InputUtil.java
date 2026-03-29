@@ -1,6 +1,6 @@
-package Util;
+package util;
 
-public class Util {
+public class InputUtil {
 
     public void print(String x){
         System.out.print(x);

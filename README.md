@@ -1,5 +1,2 @@
 # DistributedSystemsBankScenario
-# DistributedSystemsBankScenario
-# DistributedSystemsBankScenario
-# DistributedSystemsBankScenario
-# DistributedSystemsBankScenario
+
