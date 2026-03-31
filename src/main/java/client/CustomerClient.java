@@ -1,109 +1,201 @@
 package client;
 
-import model.User;
-import util.InputUtil;
-
-import java.io.IOException;
+import java.io.*;
 import java.net.Socket;
 import java.util.Scanner;
 
 public class CustomerClient {
-    static InputUtil util = new InputUtil();
-    private final Scanner scanner = new Scanner(System.in);
+    private Socket socket;
+    private BufferedReader in;
+    private PrintWriter out;
+    private Scanner scanner;
 
-    public static void main(String[] args) {
-        CustomerClient client = new CustomerClient();
-        try {
-            Socket socket = new Socket("localhost", 5010);
-            System.out.println("Connected to server!");
+    private boolean running = true;
+    private boolean loggedIn = false;
 
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-        client.run();
+    public CustomerClient(String host, int port) throws IOException {
+        socket = new Socket(host, port);
+        in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+        out = new PrintWriter(socket.getOutputStream(), true);
+        scanner = new Scanner(System.in);
     }
 
     public void run() {
-        String choice = "0";
-
-        while (!choice.equals("3")) {
-            util.println("Welcome Client");
-            util.println("1. Login\n2. Register\n3. Exit");
-
-            choice = scanner.nextLine();
-
-            switch (choice) {
-                case "1":
-                    promptLogin();
-                    break;
-                case "2":
-                    promptRegister();
-                    break;
-                case "3":
-                    util.println("Goodbye.");
-                    break;
-                default:
-                    util.println("Invalid input.");
+        try {
+            String welcome = in.readLine();
+            if (welcome != null) {
+                System.out.println(welcome);
             }
+
+            while (running) {
+                if (!loggedIn) {
+                    showMainMenu();
+                } else {
+                    showBankingMenu();
+                }
+            }
+        } catch (IOException e) {
+            System.out.println("Connection to server lost.");
+        } finally {
+            closeResources();
         }
     }
 
-//    The user has logged in so more menu options are available to the user
-    public void run(User user) {
-        String choice = "0";
-        while (!choice.equals("3")) {
-            util.println("Welcome " + user.getUsername());
-            util.println("1. Login\n2. Register\n3. Logout\n4. Exit");
+    private void showMainMenu() throws IOException {
+        System.out.println("\n=== Customer Menu ===");
+        System.out.println("1. Register");
+        System.out.println("2. Login");
+        System.out.println("3. Exit");
+        System.out.print("Choose an option: ");
 
-            choice = scanner.nextLine();
+        String choice = scanner.nextLine().trim();
 
-            switch (choice) {
-                case "1":
-                    promptLogin();
-                    break;
-                case "2":
-                    promptRegister();
-
-                    break;
-                case "3":
-                    util.println("Logout");
-                    run();
-                    break;
-                case "4":
-                    util.println("Exiting");
-                    break;
-
-                default:
-                    util.println("Invalid input.");
-            }
+        switch (choice) {
+            case "1":
+                register();
+                break;
+            case "2":
+                login();
+                break;
+            case "3":
+                exitClient();
+                break;
+            default:
+                System.out.println("Invalid choice.");
         }
     }
 
-    public void promptLogin() {
-        util.println("Please enter your username:");
-        String username = scanner.nextLine();
-        util.println("Please enter your password:");
-        String password = scanner.nextLine();
+    private void showBankingMenu() throws IOException {
+        System.out.println("\n=== Banking Menu ===");
+        System.out.println("1. Create Account");
+        System.out.println("2. Check Balance");
+        System.out.println("3. Deposit");
+        System.out.println("4. Withdraw");
+        System.out.println("5. Logout");
+        System.out.println("6. Exit");
+        System.out.print("Choose an option: ");
 
+        String choice = scanner.nextLine().trim();
+
+        switch (choice) {
+            case "1":
+                createAccount();
+                break;
+            case "2":
+                checkBalance();
+                break;
+            case "3":
+                deposit();
+                break;
+            case "4":
+                withdraw();
+                break;
+            case "5":
+                logout();
+                break;
+            case "6":
+                exitClient();
+                break;
+            default:
+                System.out.println("Invalid choice.");
+        }
     }
 
-    public void authorizeLogin(){
+    private void register() throws IOException {
+        System.out.print("Enter username: ");
+        String username = scanner.nextLine().trim();
 
+        System.out.print("Enter password: ");
+        String password = scanner.nextLine().trim();
 
+        String response = sendRequest("REGISTER " + username + " " + password);
+        System.out.println(response);
     }
 
-    public void promptRegister() {
-        util.println("Please enter a username:");
-        String username = scanner.nextLine();
-        String password;
-        String password_confirmation;
-        do {
-            util.println("Please enter your new password:");
-            password = scanner.nextLine();
-            util.println(password);
-            util.println("Confirm password.");
-            password_confirmation = scanner.nextLine();
-            util.println(password_confirmation);
-        } while (!password.equals(password_confirmation));
+    private void login() throws IOException {
+        System.out.print("Enter username: ");
+        String username = scanner.nextLine().trim();
+
+        System.out.print("Enter password: ");
+        String password = scanner.nextLine().trim();
+
+        String response = sendRequest("LOGIN " + username + " " + password);
+        System.out.println(response);
+
+        if (response != null && response.startsWith("SUCCESS")) {
+            loggedIn = true;
+        }
+    }
+
+    private void createAccount() throws IOException {
+        String response = sendRequest("CREATE_ACCOUNT");
+        System.out.println(response);
+    }
+
+    private void checkBalance() throws IOException {
+        System.out.print("Enter account ID: ");
+        String accountId = scanner.nextLine().trim();
+
+        String response = sendRequest("BALANCE " + accountId);
+        System.out.println(response);
+    }
+
+    private void deposit() throws IOException {
+        System.out.print("Enter account ID: ");
+        String accountId = scanner.nextLine().trim();
+
+        System.out.print("Enter amount: ");
+        String amount = scanner.nextLine().trim();
+
+        String response = sendRequest("DEPOSIT " + accountId + " " + amount);
+        System.out.println(response);
+    }
+
+    private void withdraw() throws IOException {
+        System.out.print("Enter account ID: ");
+        String accountId = scanner.nextLine().trim();
+
+        System.out.print("Enter amount: ");
+        String amount = scanner.nextLine().trim();
+
+        String response = sendRequest("WITHDRAW " + accountId + " " + amount);
+        System.out.println(response);
+    }
+
+    private void logout() throws IOException {
+        String response = sendRequest("LOGOUT");
+        System.out.println(response);
+        loggedIn = false;
+    }
+
+    private String sendRequest(String request) throws IOException {
+        out.println(request);
+        return in.readLine();
+    }
+
+    private void exitClient() throws IOException {
+        running = false;
+        System.out.println("Closing client.");
+    }
+
+    private void closeResources() {
+        try {
+            if (scanner != null) scanner.close();
+            if (in != null) in.close();
+            if (out != null) out.close();
+            if (socket != null && !socket.isClosed()) socket.close();
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    public static void main(String[] args) {
+        try {
+            CustomerClient client = new CustomerClient("localhost", 5000);
+            client.run();
+        } catch (IOException e) {
+            System.out.println("Unable to connect to server.");
+            e.printStackTrace();
+        }
     }
 }

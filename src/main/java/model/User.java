@@ -3,6 +3,14 @@ package model;
 public class User {
     private String username;
     private String passwordHash;
+    private int id;
+
+    public User(int id, String username, String passwordHash) {
+        this.id = id;
+        this.username = username;
+        this.passwordHash = passwordHash;
+
+    }
 
     public String getUsername() {
         return username;
@@ -19,4 +27,8 @@ public class User {
     public void setPasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
     }
+
+    public int getId() {return id;}
+
+    public void setId(int id) {this.id = id;}
 }
